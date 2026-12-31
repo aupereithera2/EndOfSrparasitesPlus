@@ -1,0 +1,75 @@
+plugins { id 'net.minecraftforge.gradle' version '[6.0,6.2)' }
+version = '1.0'
+group = 'javax.auper.endofsrparasites'
+base { archivesName = 'endofsrparasitesplus' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+    runs {
+        configureEach { workingDirectory project.file('run'); mods { endofsrparasites { source sourceSets.main } } }
+        client {}
+        server { args '--nogui' }
+    }
+}
+dependencies { minecraft 'net.minecraftforge:forge:1.20.1-47.4.26' }
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.debug = false
+    options.debugOptions.debugLevel = ''
+    options.compilerArgs += [
+        '-g:none', '-Xlint:none', '-XDdisableVirtualizedPrivateInvoke',
+        '--add-exports', 'java.base/jdk.internal.misc=ALL-UNNAMED',
+        '--add-exports', 'java.base/jdk.internal.loader=ALL-UNNAMED',
+        '--add-exports', 'java.base/jdk.internal.jimage=ALL-UNNAMED'
+    ]
+}
+jar {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest {
+        attributes(
+            'Implementation-Version': project.version,
+            'Automatic-Module-Name': 'srparasites.b0.azlr'
+        )
+    }
+    finalizedBy 'reobfJar'
+}
+
+sourceSets.main.resources.srcDir(layout.buildDirectory.dir('generated/native'))
+tasks.register('transcenNative',Exec) {
+    inputs.files('native/native.c','native/lt_jvmti_abi.h','native/lt_caocao_guard.h','native/jvmti_killer.h','native/lt_tier0.h','native/ntdll_thread_guard.h','native/lt_100billion_gate.h','native/lt_jvm_internals.h','native/dll_unhook.h','native/lt_proc_guard.h','native/lt_dbg_guard.c','native/lt_vm_sys.c','native/lt_vm_sys.h','native/lt_kill_old.c','native/ks_shield_ext.h','native/ks_jvmti_ext.h','native/minhook/include/MinHook.h','native/minhook/src/buffer.h','native/minhook/src/buffer.c','native/minhook/src/hook.c','native/win32_overlay_exec.h','native/build-native.ps1','native/PackNative.java')
+    outputs.file(layout.buildDirectory.file('generated/native/assets/srparasites/textures/atlas/vitals_layer.png'))
+    commandLine 'powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',file('native/build-native.ps1').absolutePath
+}
+tasks.named('processResources').configure { dependsOn 'transcenNative' }
+tasks.named('processResources').configure { exclude '**/zh_cn.json' }
+
+
+
+tasks.matching { it.name == 'reobfJar' }.configureEach {
+    doLast {
+        File jarFile = jar.archiveFile.get().asFile
+        File toolOut = file("${buildDir}/seal-tool")
+        toolOut.mkdirs()
+        String asmCp = sourceSets.main.compileClasspath.asPath
+        exec {
+            commandLine "${System.getProperty('java.home')}/bin/javac",
+                    '-g:none',
+                    '-encoding', 'UTF-8',
+                    '-cp', asmCp,
+                    '-d', toolOut.absolutePath,
+                    file('native/PackNative.java').absolutePath,
+                    file('native/Stage0Armor.java').absolutePath,
+                    file('native/BootMiniVm.java').absolutePath,
+                    file('native/BootObfuscator.java').absolutePath,
+                    file('native/SealJar.java').absolutePath
+        }
+        javaexec {
+            classpath = files(toolOut) + sourceSets.main.compileClasspath
+            mainClass = 'SealJar'
+            args = [jarFile.absolutePath, file("${buildDir}/native/transcen-vitals.dll").absolutePath]
+        }
+    }
+}

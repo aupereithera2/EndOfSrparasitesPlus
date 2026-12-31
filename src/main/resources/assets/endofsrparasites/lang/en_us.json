@@ -1,0 +1,8 @@
+{
+  "itemGroup.endofsrparasites.endofsrparasites": "End Of Srparasites Plus",
+  "item.endofsrparasites.end_of_srp_plus": "End Of Srp Plus",
+  "item.endofsrparasites.dead_plus": "dead+",
+  "death.attack.endofsrparasites.super_damage": "%1$s was transcended",
+  "death.attack.endofsrparasites.super_damage.player": "%1$s was transcended by %2$s",
+  "death.attack.sans": "%1$s was erased by transcendence"
+}
